@@ -1,0 +1,649 @@
+{
+  "name": "AI SOC - Actions",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "@readme.md",
+        "width": 560,
+        "height": 260
+      },
+      "id": "8617ea53-3e1b-5f65-b4cc-99dc5500ed4c",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -380
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "84bda607-e9a1-5d42-938b-9689ee409f8b",
+      "name": "Called by workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@validate-action.js"
+      },
+      "id": "ee7d8bd7-4699-5c6d-9ddb-95da56c42a63",
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "d7af01fe-d9ca-5bea-b6de-8594e4622ec7",
+              "leftValue": "={{ $json.route === 'opnsense' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1753ba91-f84d-59db-977a-21a05266cf76",
+      "name": "Route OPNsense?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.guard.opnsense_url }}/api/firewall/alias_util/{{ $json.op }}/{{ $json.alias }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ address: $json.address }) }}",
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "91af5eb1-0b9f-5761-8700-d082bac604cb",
+      "name": "OPNsense alias",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        60
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-OPNSENSE-API",
+          "name": "SOC - OPNsense API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "5d49a64b-cb3e-5b6e-8daa-62b4676f5e1a",
+              "leftValue": "={{ $json.route === 'wazuh' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "411471a0-d340-53ae-9b3b-3ae5cd13f677",
+      "name": "Route Wazuh?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.guard.wazuh_api_url }}/security/user/authenticate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "54b1a86a-0cd7-5c23-aaeb-3c9005f03201",
+      "name": "Wazuh token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-WAZUH-API",
+          "name": "SOC - Wazuh API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Validate action').first().json.guard.wazuh_api_url }}/agents",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "agents_list",
+              "value": "={{ $('Validate action').first().json.agent_id }}"
+            },
+            {
+              "name": "select",
+              "value": "os.platform,os.name,status"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Wazuh token').first().json.data ? $('Wazuh token').first().json.data.token : '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "68a5215a-a412-575e-bafb-9a51f99d8f01",
+      "name": "Wazuh agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "@prepare-active-response.js"
+      },
+      "id": "85fffa67-e6aa-5a65-a992-1280fcb3dd8d",
+      "name": "Prepare active response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "9328f4e1-d779-5f42-9e7e-bb1a21a6dfbb",
+              "leftValue": "={{ !$json.skip_reason }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "21984cd9-d030-59ee-a3e8-a402aa77cc50",
+      "name": "Command ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Validate action').first().json.guard.wazuh_api_url }}/active-response",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "agents_list",
+              "value": "={{ $json.agent_id }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Wazuh token').first().json.data.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "a29b2ca6-bfd5-5061-a4a2-57797f7b74e4",
+      "name": "Wazuh active response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "2cf9d321-3665-59e8-8328-54898d07b0fc",
+              "leftValue": "={{ $json.route === 'adguard' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7be9d591-24c0-525c-b711-de63e8af1424",
+      "name": "Route AdGuard?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.guard.adguard_url }}/control/filtering/status",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "1feee40c-9bc5-5640-a17c-715b7b534bc9",
+      "name": "AdGuard current rules",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        400
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-ADGUARD",
+          "name": "SOC - AdGuard"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "@add-rule.js"
+      },
+      "id": "d7881b54-0af6-5575-b0f9-69abbbbea829",
+      "name": "Add rule",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "936b40f1-c67b-55af-a1fa-e595c6850389",
+              "leftValue": "={{ !$json.skip_reason }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "730e4926-17c8-5cf0-9bb0-375da24b9e07",
+      "name": "Rules ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate action').first().json.guard.adguard_url }}/control/filtering/set_rules",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ rules: $json.rules }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "8862ba35-007e-55dd-a308-2087e4f8756b",
+      "name": "AdGuard save",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-ADGUARD",
+          "name": "SOC - AdGuard"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "@result.js"
+      },
+      "id": "902e126c-bca6-5de3-8a96-addf67ac6230",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Called by workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate action": {
+      "main": [
+        [
+          {
+            "node": "Route OPNsense?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route OPNsense?": {
+      "main": [
+        [
+          {
+            "node": "OPNsense alias",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route Wazuh?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OPNsense alias": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Wazuh?": {
+      "main": [
+        [
+          {
+            "node": "Wazuh token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route AdGuard?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh token": {
+      "main": [
+        [
+          {
+            "node": "Wazuh agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare active response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare active response": {
+      "main": [
+        [
+          {
+            "node": "Command ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Command ready?": {
+      "main": [
+        [
+          {
+            "node": "Wazuh active response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh active response": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route AdGuard?": {
+      "main": [
+        [
+          {
+            "node": "AdGuard current rules",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AdGuard current rules": {
+      "main": [
+        [
+          {
+            "node": "Add rule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add rule": {
+      "main": [
+        [
+          {
+            "node": "Rules ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rules ready?": {
+      "main": [
+        [
+          {
+            "node": "AdGuard save",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AdGuard save": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false
+}

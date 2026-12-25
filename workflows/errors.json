@@ -1,0 +1,82 @@
+{
+  "name": "AI SOC - Errors",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8f1058f0-6996-5e49-9696-cf2b87da8401",
+      "name": "Workflow error",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Formats the execution error of an AI SOC workflow.\nconst esc = (v) => String(v ?? '').replace(/[&<>\"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;', \"'\": '&#39;' }[c]));\nconst ul = (arr) => (Array.isArray(arr) && arr.length\n  ? '<ul style=\"margin:6px 0 14px;padding-left:20px\">' + arr.map((x) => '<li style=\"margin:3px 0\">' + esc(x) + '</li>').join('') + '</ul>'\n  : '<p style=\"color:#6b7280;margin:6px 0 14px\">None.</p>');\nconst h2 = (t) => '<h2 style=\"font-size:16px;margin:24px 0 8px;padding-bottom:6px;border-bottom:1px solid #e5e7eb\">' + esc(t) + '</h2>';\nconst h3 = (t) => '<h3 style=\"font-size:14px;margin:16px 0 4px\">' + esc(t) + '</h3>';\nconst row = (k, v) => '<tr><td style=\"padding:3px 18px 3px 0;color:#6b7280;white-space:nowrap;vertical-align:top\">' + esc(k) + '</td><td style=\"padding:3px 0\">' + v + '</td></tr>';\nconst table = (rows) => '<table style=\"border-collapse:collapse;font-size:14px;margin:12px 0\">' + rows.join('') + '</table>';\nconst box = (html) => '<div style=\"border:1px solid #d97706;border-left-width:4px;background:#fffbeb;padding:10px 16px;margin:10px 0\">' + html + '</div>';\nconst warn = (html) => '<p style=\"color:#b45309\">' + html + '</p>';\n// title is plain text, body is HTML that the caller has already escaped.\nconst page = (color, tag, title, body, footer) => '<div style=\"font-family:Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#1f2937;max-width:760px\">'\n  + '<div style=\"border-top:4px solid ' + color + ';padding:14px 0 4px\"><span style=\"color:' + color + ';font-size:12px;font-weight:bold;letter-spacing:1px\">' + esc(tag) + '</span>'\n  + '<div style=\"font-size:20px;font-weight:bold;line-height:1.3\">' + esc(title) + '</div></div>'\n  + body\n  + (footer ? '<p style=\"color:#9ca3af;font-size:12px;border-top:1px solid #e5e7eb;padding-top:10px;margin-top:24px\">' + esc(footer) + '</p>' : '') + '</div>';\nconst subjectLine = (s) => s.replace(/[\\r\\n]+/g, ' ').slice(0, 200);\n\nconst MAIL_FROM = 'soc@example.com';\nconst MAIL_TO = 'you@example.com';\n\nconst e = $input.first().json || {};\nconst exec = e.execution || {};\nconst wf = e.workflow || {};\nconst err = exec.error || {};\nconst msg = String(err.message || 'Unknown error');\nconst body = table([\n  row('Workflow', esc(wf.name)),\n  row('Node', esc(exec.lastNodeExecuted || (err.node && err.node.name) || '?')),\n  row('Execution', esc(exec.url || exec.id || '?')),\n  row('Message', esc(msg)),\n]) + (err.stack ? '<pre style=\"font-size:11px;background:#f3f4f6;padding:8px;overflow:auto\">' + esc(String(err.stack).slice(0, 3000)) + '</pre>' : '');\nreturn [{ json: { mail_from: MAIL_FROM, mail_to: MAIL_TO, subject: subjectLine('[SOC][ERROR] ' + (wf.name || '') + ': ' + msg), html: page('#b91c1c', 'ERROR', 'The AI SOC workflow failed', body) } }];\n"
+      },
+      "id": "4ed8feaa-6bb0-55ab-8f8f-9e7cfc048739",
+      "name": "Format error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.mail_from }}",
+        "toEmail": "={{ $json.mail_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "2b06972a-e143-50b5-9ecd-e48476655c9c",
+      "name": "Email: error",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        440,
+        0
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "SELECT-SMTP",
+          "name": "SOC - SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Workflow error": {
+      "main": [
+        [
+          {
+            "node": "Format error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format error": {
+      "main": [
+        [
+          {
+            "node": "Email: error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {},
+  "active": false
+}

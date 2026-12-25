@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-01-15T10:00:00.000+0000",
+  "id": "1768471200.424242",
+  "rule": {
+    "id": "5712",
+    "level": 10,
+    "description": "sshd: brute force trying to get access to the system. Non existent user.",
+    "groups": ["syslog", "sshd", "authentication_failures"],
+    "mitre": { "id": ["T1110"], "tactic": ["Credential Access"], "technique": ["Brute Force"] }
+  },
+  "agent": { "id": "000", "name": "test-host" },
+  "manager": { "name": "wazuh" },
+  "decoder": { "name": "sshd" },
+  "data": { "srcip": "203.0.113.50", "srcuser": "admin" },
+  "full_log": "Jan 15 10:00:00 test-host sshd[1234]: Invalid user admin from 203.0.113.50 port 51122 ssh2",
+  "location": "/var/log/auth.log"
+}

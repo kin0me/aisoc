@@ -1,0 +1,2020 @@
+{
+  "name": "AI SOC - Triage",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "@readme.md",
+        "width": 660,
+        "height": 320
+      },
+      "id": "29c20b4e-4d23-5f32-917e-0e416827ae62",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -480
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "wazuh-alert",
+        "authentication": "headerAuth",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "fa7bd9b6-a75b-5149-929d-2650cb9890ea",
+      "name": "Wazuh webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        200
+      ],
+      "webhookId": "212633f7-aec9-5a59-af9b-902478cc3181",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SELECT-WAZUH-WEBHOOK",
+          "name": "SOC - Wazuh webhook"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 1
+            }
+          ]
+        }
+      },
+      "id": "2d99bba5-1c10-5cb6-bf18-430ed265875d",
+      "name": "Hourly expiry",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@configuration.js"
+      },
+      "id": "4be0c280-1f6d-59b2-bf44-ecf600c7fa3d",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "fffea63c-bdda-59a2-b219-e9b97da8ce3d",
+              "leftValue": "={{ $json.trigger === 'schedule' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "8027335f-41af-5a34-a6c6-5529d42ef9ff",
+      "name": "Scheduled run?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@request-expired-blocks.js"
+      },
+      "id": "0abda200-d421-5109-aca7-1baa18524fcf",
+      "name": "Request expired blocks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "SELECT-AI-SOC-ACTIONS",
+        "options": {}
+      },
+      "id": "156ea2eb-0ab6-541c-ba41-617837335bc0",
+      "name": "Run action (registry)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        880,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@prepare-unblocks.js"
+      },
+      "id": "a23d2419-f9ff-54e3-9620-27b2768c867f",
+      "name": "Prepare unblocks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "3d461306-21d2-5f2d-886e-da9c29db6fc7",
+      "name": "Unblock loop",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1320,
+        800
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "SELECT-AI-SOC-ACTIONS",
+        "options": {}
+      },
+      "id": "709d4c3f-b70a-5035-bd17-c4017000eb21",
+      "name": "Run action (unblock)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        1540,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@expiry-summary.js"
+      },
+      "id": "25a79e25-e350-5aa0-adc7-605100f6f68b",
+      "name": "Expiry summary",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@normalize-and-sanitize.js"
+      },
+      "id": "a6434128-a4c1-551d-aa01-ce5e4bf07ab9",
+      "name": "Normalize and sanitize",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@dedup-and-quotas.js"
+      },
+      "id": "d3887626-b2d5-59e9-9639-b6294626db0b",
+      "name": "Dedup and quotas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        880,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "74a1fd03-e6c6-51c5-aa29-385063787013",
+              "leftValue": "={{ !!$json.skip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fd7ae6ee-edd4-5178-b444-cd2bcc853467",
+      "name": "Skip?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1100,
+        200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "32e6cc75-d64d-5c74-bb7c-962abc44962d",
+      "name": "Ignored",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1320,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "5e509ce6-64ea-5dc3-a2d4-1610cd8e90f2",
+              "leftValue": "={{ !!$json.n.is_cve }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "54451560-2667-5603-afe6-b3f9cf57e4c3",
+      "name": "CVE?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "b6121aba-7944-5cd3-8854-f90b3a41bb30",
+              "leftValue": "={{ !!$json.n.enrich_ip }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "4c7276a9-7c64-5f59-b864-4cf0a4ebb4f7",
+      "name": "Public IP?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "https://api.abuseipdb.com/api/v2/check",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "ipAddress",
+              "value": "={{ $('Normalize and sanitize').first().json.n.srcip }}"
+            },
+            {
+              "name": "maxAgeInDays",
+              "value": "90"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "19f2f63d-5baa-53fd-bd63-8b2a670df0de",
+      "name": "AbuseIPDB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        60
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SELECT-ABUSEIPDB",
+          "name": "SOC - AbuseIPDB"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.virustotal.com/api/v3/ip_addresses/{{ $('Normalize and sanitize').first().json.n.srcip }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "b00cc031-3a4f-5eff-943b-d506c08f8d84",
+      "name": "VirusTotal IP",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        60
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SELECT-VIRUSTOTAL",
+          "name": "SOC - VirusTotal"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "4c4758e3-e99c-581d-adf3-0cc79b9a046a",
+              "leftValue": "={{ !!$('Normalize and sanitize').first().json.n.hash }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c0edffab-6d66-5791-b13f-80aef07eb283",
+      "name": "File hash?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "=https://www.virustotal.com/api/v3/files/{{ $('Normalize and sanitize').first().json.n.hash }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "4f27002c-66d0-5c7d-acfa-9cc4d3176c78",
+      "name": "VirusTotal file",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2420,
+        60
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SELECT-VIRUSTOTAL",
+          "name": "SOC - VirusTotal"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Normalize and sanitize').first().json.config.wazuh_indexer_url }}/{{ $('Normalize and sanitize').first().json.config.wazuh_index }}/_search",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Normalize and sanitize').first().json.n.indexer_query) }}",
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "3ffc04b0-c6c9-58fe-97d0-bf7c7fe044b1",
+      "name": "Wazuh history",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2640,
+        160
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-WAZUH-INDEXER",
+          "name": "SOC - Wazuh indexer"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "@build-context.js"
+      },
+      "id": "df36f41a-6ac5-5e3a-80be-261eccf16910",
+      "name": "Build context",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2860,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "2ff2ea4a-10cb-54dc-951c-e313ca864b5f",
+              "leftValue": "={{ !!$json.ai_allowed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "eafa2d15-0c4d-5874-98fe-9466daea387c",
+      "name": "AI allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3080,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.config.claude_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.claude_request) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "6f7a4226-fbac-53f6-9c0a-0868fcc1e3ab",
+      "name": "Claude: incident",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3300,
+        60
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SELECT-CLAUDE",
+          "name": "SOC - Claude"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "@parse-ai-answer.js"
+      },
+      "id": "2b6be972-74d0-5604-8c8f-ff4996207632",
+      "name": "Parse AI answer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3520,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@response-policy.js"
+      },
+      "id": "69f689a6-4042-5130-b6c0-28534d29bcfb",
+      "name": "Response policy",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3740,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "883217e3-1f62-5253-840f-e892399b6a5b",
+              "leftValue": "={{ $json.response.exec_auto.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "b4bc81c8-1ee4-5397-87ae-d5847fc1c216",
+      "name": "Automatic actions?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        3960,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@split-automatic.js"
+      },
+      "id": "7cd04f39-e1ce-586c-9c79-b7555cfc354d",
+      "name": "Split automatic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4180,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "1ab50e70-0223-52a7-b190-0ff3fb8b69dd",
+      "name": "Automatic loop",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        4400,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "SELECT-AI-SOC-ACTIONS",
+        "options": {}
+      },
+      "id": "c3d3ca9b-41ff-5e27-9149-914f456f4102",
+      "name": "Run action (automatic)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        4620,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@automatic-results.js"
+      },
+      "id": "cbbfe961-05e7-5ca1-a900-d178fcfe10f6",
+      "name": "Automatic results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4620,
+        -80
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@incident-report.js"
+      },
+      "id": "b7c3048a-da3c-5fe2-90a5-df202178fd56",
+      "name": "Incident report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        4840,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.config.mail_from }}",
+        "toEmail": "={{ $json.config.mail_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "8633b94c-3dc4-5f11-bb05-90f2181502dc",
+      "name": "Email: incident",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        5060,
+        160
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "SELECT-SMTP",
+          "name": "SOC - SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "3107b670-80ee-5397-bf14-f1ef355b3a5b",
+              "leftValue": "={{ $('Response policy').first().json.response.pending.length > 0 }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1e7aa00a-3057-5227-8e6b-29a01507d96b",
+      "name": "Approval needed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5280,
+        160
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "AI SOC: approve response actions",
+        "formDescription": "Choose a decision and enter the confirmation code from the email.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Approve"
+                  },
+                  {
+                    "option": "Reject"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Confirmation code",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {},
+        "limitWaitTime": true,
+        "limitType": "afterTimeInterval",
+        "resumeAmount": "={{ $('Configuration').first().json.config.approval_timeout_hours }}",
+        "resumeUnit": "hours"
+      },
+      "id": "fe435fc7-ea41-59ba-b121-217ac9ca7db6",
+      "name": "Wait for approval",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        5500,
+        60
+      ],
+      "webhookId": "e63cf04d-a727-57f7-b8fa-57d1b62f719b"
+    },
+    {
+      "parameters": {
+        "jsCode": "@check-decision.js"
+      },
+      "id": "95737775-1523-5c08-a87d-a401bb2ec380",
+      "name": "Check decision",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        5720,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "8bdd75cd-75d7-5b41-9474-4bd5842ed025",
+              "leftValue": "={{ !!$json.approved }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "e749f4bc-4fab-5718-ac4c-4d384f738921",
+      "name": "Approved?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5940,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@split-approved.js"
+      },
+      "id": "7784507d-e29e-59e1-9a20-bdfacf5f4386",
+      "name": "Split approved",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6160,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "81842994-b436-58e5-9fc1-15c2fe07b1ce",
+      "name": "Approved loop",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        6380,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "SELECT-AI-SOC-ACTIONS",
+        "options": {}
+      },
+      "id": "ec23e749-e36f-5e36-93ba-23ad5790bb0e",
+      "name": "Run action (approved)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        6600,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@approved-results.js"
+      },
+      "id": "f1b47f38-55b2-5269-9978-7f9d4615172d",
+      "name": "Approved results",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6600,
+        -180
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@execution-report.js"
+      },
+      "id": "1d43aaeb-26b2-5fe4-8260-9e5b51f2fb57",
+      "name": "Execution report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6820,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.config.mail_from }}",
+        "toEmail": "={{ $json.config.mail_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "8e007874-c0bf-5388-ae4f-0c89d894387c",
+      "name": "Email: execution",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        7040,
+        -100
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "SELECT-SMTP",
+          "name": "SOC - SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "@rejection-report.js"
+      },
+      "id": "489bbaae-246f-57a2-b7c7-6e032e52a940",
+      "name": "Rejection report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        6160,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.config.mail_from }}",
+        "toEmail": "={{ $json.config.mail_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "d902119b-9f34-5523-934d-741b3f8994b3",
+      "name": "Email: not executed",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        6380,
+        200
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "SELECT-SMTP",
+          "name": "SOC - SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "ab14671c-0dd6-5555-a5f2-cb0588d03bfa",
+              "leftValue": "={{ !!$('Execution report').first().json.release }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "27680798-754b-56ab-b8f2-cd4b9c53acac",
+      "name": "Quarantine active?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        7260,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a5bda10d-ba54-50bf-be32-5ee49a0772eb",
+              "leftValue": "={{ !!$('Incident report').first().json.release }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "30baccdb-9b0c-5de7-8b11-322ca8ed2155",
+      "name": "Automatic quarantine?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        5500,
+        260
+      ]
+    },
+    {
+      "parameters": {
+        "resume": "form",
+        "formTitle": "AI SOC: release quarantine",
+        "formDescription": "Choose Release and enter the confirmation code from the email.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Decision",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Release"
+                  },
+                  {
+                    "option": "Keep"
+                  }
+                ]
+              },
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Confirmation code",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "e428825b-67ca-5657-8e23-74e35a0115d1",
+      "name": "Wait for release",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        7480,
+        60
+      ],
+      "webhookId": "b7f5c230-d575-51bb-8abc-37e122a42e4b"
+    },
+    {
+      "parameters": {
+        "jsCode": "@check-release.js"
+      },
+      "id": "1991de86-7c72-581e-8fa7-ad4235a23a9e",
+      "name": "Check release",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        7700,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "ea6f7351-2c6e-5bd4-ab87-d42a91964dd5",
+              "leftValue": "={{ !!$json.release }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "894d7a6a-c21d-5920-b108-473ba02cb09f",
+      "name": "Release?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        7920,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "source": "database",
+        "workflowId": "SELECT-AI-SOC-ACTIONS",
+        "options": {}
+      },
+      "id": "d129843c-6925-5959-b63c-77dd06c41090",
+      "name": "Run action (release)",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1,
+      "position": [
+        8140,
+        -40
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "@release-report.js"
+      },
+      "id": "2383d95c-9209-53a4-aed0-8c3cb68faba6",
+      "name": "Release report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        8360,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.config.mail_from }}",
+        "toEmail": "={{ $json.config.mail_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "0e46d3a5-5086-583e-91b1-d2b29413b0dc",
+      "name": "Email: release",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        8580,
+        60
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "SELECT-SMTP",
+          "name": "SOC - SMTP"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "@prepare-cve-analysis.js"
+      },
+      "id": "52578b92-0422-5d9c-ab56-ec21ea8110b1",
+      "name": "Prepare CVE analysis",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "a5cf701c-495f-59e4-ae39-3c7cdfaf9790",
+              "leftValue": "={{ !!$json.ai_allowed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "a386151b-ea1f-5e29-9e15-5937dff62a43",
+      "name": "AI allowed? (CVE)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1760,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.config.claude_url }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "anthropic-version",
+              "value": "2026-10-21"
+            },
+            {
+              "name": "anthropic-beta",
+              "value": "server-side-fallback-2026-07-01"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.claude_request) }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "id": "9c0cb66b-d6e7-567a-a13e-314428914add",
+      "name": "Claude: CVE",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1980,
+        480
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "SELECT-CLAUDE",
+          "name": "SOC - Claude"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "parameters": {
+        "jsCode": "@cve-report.js"
+      },
+      "id": "b84f2410-b1ff-5e4f-9ff8-c6c36fc46baf",
+      "name": "CVE report",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "fromEmail": "={{ $json.config.mail_from }}",
+        "toEmail": "={{ $json.config.mail_to }}",
+        "subject": "={{ $json.subject }}",
+        "emailFormat": "html",
+        "html": "={{ $json.html }}",
+        "options": {}
+      },
+      "id": "30b8669d-c04f-5ca7-a1ec-c8b975f096d4",
+      "name": "Email: CVE",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2,
+      "position": [
+        2420,
+        560
+      ],
+      "credentials": {
+        "smtp": {
+          "id": "SELECT-SMTP",
+          "name": "SOC - SMTP"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Wazuh webhook": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hourly expiry": {
+      "main": [
+        [
+          {
+            "node": "Configuration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Scheduled run?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scheduled run?": {
+      "main": [
+        [
+          {
+            "node": "Request expired blocks",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Normalize and sanitize",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Request expired blocks": {
+      "main": [
+        [
+          {
+            "node": "Run action (registry)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run action (registry)": {
+      "main": [
+        [
+          {
+            "node": "Prepare unblocks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare unblocks": {
+      "main": [
+        [
+          {
+            "node": "Unblock loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Unblock loop": {
+      "main": [
+        [
+          {
+            "node": "Expiry summary",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run action (unblock)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run action (unblock)": {
+      "main": [
+        [
+          {
+            "node": "Unblock loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize and sanitize": {
+      "main": [
+        [
+          {
+            "node": "Dedup and quotas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dedup and quotas": {
+      "main": [
+        [
+          {
+            "node": "Skip?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Skip?": {
+      "main": [
+        [
+          {
+            "node": "Ignored",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CVE?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CVE?": {
+      "main": [
+        [
+          {
+            "node": "Prepare CVE analysis",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Public IP?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Public IP?": {
+      "main": [
+        [
+          {
+            "node": "AbuseIPDB",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "File hash?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AbuseIPDB": {
+      "main": [
+        [
+          {
+            "node": "VirusTotal IP",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VirusTotal IP": {
+      "main": [
+        [
+          {
+            "node": "File hash?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "File hash?": {
+      "main": [
+        [
+          {
+            "node": "VirusTotal file",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wazuh history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "VirusTotal file": {
+      "main": [
+        [
+          {
+            "node": "Wazuh history",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh history": {
+      "main": [
+        [
+          {
+            "node": "Build context",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build context": {
+      "main": [
+        [
+          {
+            "node": "AI allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI allowed?": {
+      "main": [
+        [
+          {
+            "node": "Claude: incident",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Parse AI answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: incident": {
+      "main": [
+        [
+          {
+            "node": "Parse AI answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse AI answer": {
+      "main": [
+        [
+          {
+            "node": "Response policy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Response policy": {
+      "main": [
+        [
+          {
+            "node": "Automatic actions?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Automatic actions?": {
+      "main": [
+        [
+          {
+            "node": "Split automatic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Incident report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split automatic": {
+      "main": [
+        [
+          {
+            "node": "Automatic loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Automatic loop": {
+      "main": [
+        [
+          {
+            "node": "Automatic results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run action (automatic)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run action (automatic)": {
+      "main": [
+        [
+          {
+            "node": "Automatic loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Automatic results": {
+      "main": [
+        [
+          {
+            "node": "Incident report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Incident report": {
+      "main": [
+        [
+          {
+            "node": "Email: incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: incident": {
+      "main": [
+        [
+          {
+            "node": "Approval needed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approval needed?": {
+      "main": [
+        [
+          {
+            "node": "Wait for approval",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Automatic quarantine?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Automatic quarantine?": {
+      "main": [
+        [
+          {
+            "node": "Wait for release",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Wait for approval": {
+      "main": [
+        [
+          {
+            "node": "Check decision",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check decision": {
+      "main": [
+        [
+          {
+            "node": "Approved?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved?": {
+      "main": [
+        [
+          {
+            "node": "Split approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Rejection report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split approved": {
+      "main": [
+        [
+          {
+            "node": "Approved loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved loop": {
+      "main": [
+        [
+          {
+            "node": "Approved results",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run action (approved)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run action (approved)": {
+      "main": [
+        [
+          {
+            "node": "Approved loop",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approved results": {
+      "main": [
+        [
+          {
+            "node": "Execution report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execution report": {
+      "main": [
+        [
+          {
+            "node": "Email: execution",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: execution": {
+      "main": [
+        [
+          {
+            "node": "Quarantine active?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Quarantine active?": {
+      "main": [
+        [
+          {
+            "node": "Wait for release",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Rejection report": {
+      "main": [
+        [
+          {
+            "node": "Email: not executed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email: not executed": {
+      "main": [
+        [
+          {
+            "node": "Automatic quarantine?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait for release": {
+      "main": [
+        [
+          {
+            "node": "Check release",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check release": {
+      "main": [
+        [
+          {
+            "node": "Release?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release?": {
+      "main": [
+        [
+          {
+            "node": "Run action (release)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Release report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run action (release)": {
+      "main": [
+        [
+          {
+            "node": "Release report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Release report": {
+      "main": [
+        [
+          {
+            "node": "Email: release",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare CVE analysis": {
+      "main": [
+        [
+          {
+            "node": "AI allowed? (CVE)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI allowed? (CVE)": {
+      "main": [
+        [
+          {
+            "node": "Claude: CVE",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "CVE report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Claude: CVE": {
+      "main": [
+        [
+          {
+            "node": "CVE report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "CVE report": {
+      "main": [
+        [
+          {
+            "node": "Email: CVE",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "pinData": {},
+  "active": false
+}

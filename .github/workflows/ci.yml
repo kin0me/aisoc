@@ -1,0 +1,15 @@
+name: CI
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 scripts/build_workflows.py --check
+      - run: node --test tests/*.test.mjs
+      - run: python3 -m unittest discover tests
+      - run: shellcheck wazuh/*.sh tests/*.sh

@@ -1,0 +1,27 @@
+# /etc/systemd/system/claude-relay.service
+[Unit]
+Description=Claude Code relay for the AI SOC
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=claude-relay
+Group=claude-relay
+EnvironmentFile=/etc/claude-relay.env
+Environment=HOME=/var/lib/claude-relay
+Environment=CLAUDE_BIN=/var/lib/claude-relay/.local/bin/claude
+ExecStart=/usr/bin/python3 /opt/claude-relay/claude_relay.py
+Restart=on-failure
+RestartSec=10
+
+NoNewPrivileges=true
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/claude-relay
+MemoryMax=2G
+TasksMax=200
+
+[Install]
+WantedBy=multi-user.target

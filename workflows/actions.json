@@ -1,0 +1,649 @@
+{
+  "name": "AI SOC - Actions",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## AI SOC: actions\nRuns **one** response action per call: `block_ip`, `unblock_ip`, `quarantine_host`, `release_quarantine`, `host_block_ip`, `disable_user`, `block_domain`, `list_expired`.\n\nInput: `{ action: { type, target, agent_id? }, context }`. Output: `{ type, target, status, detail }`.\n\nThe guardrails in *Validate action* apply to every caller. Do not add a public trigger to this workflow.\n",
+        "width": 560,
+        "height": 260
+      },
+      "id": "8617ea53-3e1b-5f65-b4cc-99dc5500ed4c",
+      "name": "Read me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -200,
+        -380
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "84bda607-e9a1-5d42-938b-9689ee409f8b",
+      "name": "Called by workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// ===================== GUARDRAILS =====================\n// Validates ONE action, whoever the caller is. The caller cannot relax these rules.\nconst IPV4 = /^(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)(\\.(25[0-5]|2[0-4]\\d|1\\d\\d|[1-9]?\\d)){3}$/;\nfunction isIPv6(s) {\n  if (typeof s !== 'string' || s.length > 45 || !s.includes(':')) return false;\n  if (!/^[0-9a-fA-F:.]+$/.test(s)) return false;\n  const halves = s.split('::');\n  if (halves.length > 2) return false;\n  const groups = [];\n  for (const h of halves) if (h) groups.push(...h.split(':'));\n  let extra = 0;\n  if (groups.length && groups[groups.length - 1].includes('.')) {\n    if (!IPV4.test(groups.pop())) return false;\n    extra = 2;\n  }\n  if (!groups.every((g) => /^[0-9a-fA-F]{1,4}$/.test(g))) return false;\n  const count = groups.length + extra;\n  return halves.length === 2 ? count < 8 : count === 8;\n}\nconst v4int = (ip) => ip.split('.').reduce((acc, o) => acc * 256 + Number(o), 0);\nfunction inCidr4(ip, cidr) {\n  const [base, bitsRaw] = String(cidr).split('/');\n  if (!IPV4.test(base)) return false;\n  const bits = bitsRaw === undefined ? 32 : Number(bitsRaw);\n  if (!(bits >= 0 && bits <= 32)) return false;\n  const mask = bits === 0 ? 0 : (0xffffffff << (32 - bits)) >>> 0;\n  return ((v4int(ip) & mask) >>> 0) === ((v4int(base) & mask) >>> 0);\n}\n// Private, shared, loopback, link-local, documentation, benchmarking, multicast and reserved ranges.\nconst RESERVED_V4 = ['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12',\n  '192.0.0.0/24', '192.0.2.0/24', '192.168.0.0/16', '198.18.0.0/15', '198.51.100.0/24', '203.0.113.0/24',\n  '224.0.0.0/4', '240.0.0.0/4'];\nfunction normIp(v) {\n  if (v == null) return null;\n  let s = String(v).trim();\n  if (/^::ffff:/i.test(s) && IPV4.test(s.slice(7))) s = s.slice(7);\n  if (IPV4.test(s)) return { ip: s, v: 4 };\n  if (isIPv6(s)) return { ip: s.toLowerCase(), v: 6 };\n  return null;\n}\nfunction isPublic(o) {\n  if (!o) return false;\n  if (o.v === 4) return !RESERVED_V4.some((c) => inCidr4(o.ip, c));\n  const g = o.ip.split(':');\n  const g0 = (g[0] || '0').padStart(4, '0');\n  if (g0 === '0000') return false;                                               // ::, ::1, mapped addresses\n  if (/^fe[89ab]/.test(g0) || /^f[cd]/.test(g0) || /^ff/.test(g0)) return false; // link-local, ULA, multicast\n  if (g0 === '2001' && (g[1] || '').padStart(4, '0') === '0db8') return false;   // documentation\n  return true;\n}\n\nconst GUARD = {\n  opnsense_url: 'https://192.168.1.1:8443',\n  blocklist_alias: 'soar_blocklist',\n  quarantine_alias: 'soar_quarantine',\n  wazuh_api_url: 'https://192.168.1.10:55000',\n  adguard_url: 'http://192.168.1.12',\n  block_ttl_hours: 168,                      // block_ip expires after 7 days (hourly cleanup)\n  max_actions_per_hour: 10,                  // all disruptive actions together\n  quarantine_cidrs: ['192.168.1.0/24'],      // where a host may be quarantined\n  // Never quarantined, never blocked on a host. Ranges first, then single hosts:\n  // gateway, hypervisors, VPN, Wazuh, Velociraptor, AdGuard, Greenbone, n8n, Claude relay.\n  protected_cidrs: [],\n  protected_hosts: ['192.168.1.1', '192.168.1.2', '192.168.1.3', '192.168.1.5', '192.168.1.10', '192.168.1.11',\n    '192.168.1.12', '192.168.1.13', '192.168.1.20', '192.168.1.21'],\n  protected_users: ['root'],\n  protected_domains: ['anthropic.com', 'claude.ai', 'virustotal.com', 'abuseipdb.com', 'wazuh.com', 'opnsense.org',\n    'proxmox.com', 'debian.org', 'ubuntu.com', 'github.com', 'microsoft.com', 'windowsupdate.com', 'apple.com',\n    'icloud.com', 'google.com', 'cloudflare.com', 'quad9.net'],\n};\n\nconst inp = $input.first().json || {};\nconst a = inp.action || {};\nconst context = inp.context || {};\nconst type = String(a.type || '');\nconst sd = $getWorkflowStaticData('global');\nsd.blocks = sd.blocks || {};\nsd.quarantine = sd.quarantine || {};\nconst now = Date.now();\nsd.actionTimes = (sd.actionTimes || []).filter((t) => now - t < 3600e3);\n\nconst ip = normIp(a.target);\nconst target = ip ? ip.ip : String(a.target ?? '').trim().slice(0, 253);\nconst refuse = (reason) => [{ json: { guard: GUARD, route: 'refused', reason, action: { type, target }, context } }];\nconst isProtected = (o) => GUARD.protected_hosts.includes(o.ip) || (o.v === 4 && GUARD.protected_cidrs.some((c) => inCidr4(o.ip, c)));\nconst DISRUPTIVE = ['block_ip', 'quarantine_host', 'host_block_ip', 'disable_user', 'block_domain'];\nif (DISRUPTIVE.includes(type) && sd.actionTimes.length >= GUARD.max_actions_per_hour) {\n  return refuse('Limit of ' + GUARD.max_actions_per_hour + ' actions per hour reached');\n}\n\nlet out = null;\nif (type === 'list_expired') {\n  const ttl = GUARD.block_ttl_hours * 3600e3;\n  const expired = Object.entries(sd.blocks).filter(([, b]) => now - b.at > ttl).map(([x]) => x);\n  return [{ json: { guard: GUARD, route: 'registry', action: { type, target: '' }, context,\n    result: { type, target: '', status: 'ok', expired, blocked: Object.keys(sd.blocks), quarantined: Object.keys(sd.quarantine) } } }];\n} else if (type === 'block_ip') {\n  if (!ip) return refuse('Invalid IP');\n  if (!isPublic(ip)) return refuse('Not a public IP: never blocked at the firewall');\n  if (sd.blocks[ip.ip]) return refuse('Already blocked since ' + new Date(sd.blocks[ip.ip].at).toISOString());\n  out = { route: 'opnsense', op: 'add', alias: GUARD.blocklist_alias, address: ip.ip };\n} else if (type === 'unblock_ip') {\n  if (!ip) return refuse('Invalid IP');\n  out = { route: 'opnsense', op: 'delete', alias: GUARD.blocklist_alias, address: ip.ip };\n} else if (type === 'quarantine_host') {\n  if (!ip || ip.v !== 4) return refuse('Internal IPv4 expected');\n  if (!GUARD.quarantine_cidrs.some((c) => inCidr4(ip.ip, c))) return refuse('Outside the networks where quarantine is allowed');\n  if (isProtected(ip)) return refuse('Protected host: never quarantined');\n  if (sd.quarantine[ip.ip]) return refuse('Already quarantined since ' + new Date(sd.quarantine[ip.ip].at).toISOString());\n  out = { route: 'opnsense', op: 'add', alias: GUARD.quarantine_alias, address: ip.ip };\n} else if (type === 'release_quarantine') {\n  if (!ip) return refuse('Invalid IP');\n  out = { route: 'opnsense', op: 'delete', alias: GUARD.quarantine_alias, address: ip.ip };\n} else if (type === 'host_block_ip') {\n  const agent = String(a.agent_id || '');\n  if (!ip) return refuse('Invalid IP');\n  if (isProtected(ip)) return refuse('Protected IP (infrastructure or scanner)');\n  if (!/^\\d{3,5}$/.test(agent) || agent === '000') return refuse('Invalid Wazuh agent');\n  out = { route: 'wazuh', kind: 'firewall-drop', agent_id: agent, ip: ip.ip };\n} else if (type === 'disable_user') {\n  const agent = String(a.agent_id || '');\n  if (!/^[A-Za-z0-9._][A-Za-z0-9._-]{0,31}$/.test(target)) return refuse('Invalid account name');\n  if (GUARD.protected_users.includes(target.toLowerCase())) return refuse('Protected account');\n  if (!/^\\d{3,5}$/.test(agent) || agent === '000') return refuse('Invalid Wazuh agent');\n  out = { route: 'wazuh', kind: 'disable-account', agent_id: agent, user: target };\n} else if (type === 'block_domain') {\n  const dom = target.toLowerCase().replace(/\\.$/, '');\n  if (!/^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z]{2,63}$/.test(dom)) return refuse('Invalid domain');\n  if (GUARD.protected_domains.some((p) => dom === p || dom.endsWith('.' + p))) return refuse('Protected domain');\n  out = { route: 'adguard', domain: dom };\n} else {\n  return refuse('Unknown action type: ' + type);\n}\n\nif (DISRUPTIVE.includes(type)) sd.actionTimes.push(now);\nreturn [{ json: { guard: GUARD, action: { type, target, agent_id: a.agent_id || null }, context, ...out } }];\n"
+      },
+      "id": "ee7d8bd7-4699-5c6d-9ddb-95da56c42a63",
+      "name": "Validate action",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "d7af01fe-d9ca-5bea-b6de-8594e4622ec7",
+              "leftValue": "={{ $json.route === 'opnsense' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "1753ba91-f84d-59db-977a-21a05266cf76",
+      "name": "Route OPNsense?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        440,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.guard.opnsense_url }}/api/firewall/alias_util/{{ $json.op }}/{{ $json.alias }}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ address: $json.address }) }}",
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "91af5eb1-0b9f-5761-8700-d082bac604cb",
+      "name": "OPNsense alias",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        60
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-OPNSENSE-API",
+          "name": "SOC - OPNsense API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "5d49a64b-cb3e-5b6e-8daa-62b4676f5e1a",
+              "leftValue": "={{ $json.route === 'wazuh' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "411471a0-d340-53ae-9b3b-3ae5cd13f677",
+      "name": "Route Wazuh?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.guard.wazuh_api_url }}/security/user/authenticate",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "54b1a86a-0cd7-5c23-aaeb-3c9005f03201",
+      "name": "Wazuh token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        200
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-WAZUH-API",
+          "name": "SOC - Wazuh API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $('Validate action').first().json.guard.wazuh_api_url }}/agents",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "agents_list",
+              "value": "={{ $('Validate action').first().json.agent_id }}"
+            },
+            {
+              "name": "select",
+              "value": "os.platform,os.name,status"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Wazuh token').first().json.data ? $('Wazuh token').first().json.data.token : '' }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "68a5215a-a412-575e-bafb-9a51f99d8f01",
+      "name": "Wazuh agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        200
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Picks the active response command from the OS of the agent.\nconst v = $('Validate action').first().json;\nconst ag = $input.first().json || {};\nconst skip = (reason) => [{ json: { skip_reason: reason } }];\nif (ag.error || !ag.data) return skip('Wazuh API unreachable or denied: ' + String((ag.error && ag.error.message) || JSON.stringify(ag).slice(0, 150)));\nconst it = (ag.data.affected_items || [])[0];\nif (!it) return skip('Agent ' + v.agent_id + ' not found');\nif (it.status && it.status !== 'active') return skip('Agent ' + v.agent_id + ' not connected (' + it.status + ')');\nconst platform = String((it.os && (it.os.platform || it.os.name)) || '').toLowerCase();\nconst windows = platform.includes('windows');\nlet body;\nif (v.kind === 'firewall-drop') {\n  body = { command: windows ? '!netsh.exe' : '!firewall-drop', arguments: [], alert: { data: { srcip: v.ip } } };\n} else {\n  if (windows) return skip('disable-account only exists on Linux');\n  body = { command: '!disable-account', arguments: [], alert: { data: { dstuser: v.user } } };\n}\nreturn [{ json: { agent_id: v.agent_id, platform, body } }];\n"
+      },
+      "id": "85fffa67-e6aa-5a65-a992-1280fcb3dd8d",
+      "name": "Prepare active response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "9328f4e1-d779-5f42-9e7e-bb1a21a6dfbb",
+              "leftValue": "={{ !$json.skip_reason }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "21984cd9-d030-59ee-a3e8-a402aa77cc50",
+      "name": "Command ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "={{ $('Validate action').first().json.guard.wazuh_api_url }}/active-response",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "agents_list",
+              "value": "={{ $json.agent_id }}"
+            }
+          ]
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $('Wazuh token').first().json.data.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {
+          "timeout": 30000,
+          "allowUnauthorizedCerts": true
+        }
+      },
+      "id": "a29b2ca6-bfd5-5061-a4a2-57797f7b74e4",
+      "name": "Wazuh active response",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        120
+      ],
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "2cf9d321-3665-59e8-8328-54898d07b0fc",
+              "leftValue": "={{ $json.route === 'adguard' }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7be9d591-24c0-525c-b711-de63e8af1424",
+      "name": "Route AdGuard?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        880,
+        460
+      ]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $json.guard.adguard_url }}/control/filtering/status",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "1feee40c-9bc5-5640-a17c-715b7b534bc9",
+      "name": "AdGuard current rules",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1100,
+        400
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-ADGUARD",
+          "name": "SOC - AdGuard"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Appends the domain to the custom rules of AdGuard Home. Its API replaces the whole list.\nconst v = $('Validate action').first().json;\nconst st = $input.first().json || {};\nif (st.error || !Array.isArray(st.user_rules)) {\n  return [{ json: { skip_reason: 'AdGuard API unreachable or unexpected response: ' + String((st.error && st.error.message) || '').slice(0, 150) } }];\n}\nconst rule = '||' + v.domain + '^$important';\nconst rules = st.user_rules.slice();\nconst already = rules.includes(rule);\nif (!already) rules.push('! ai-soc ' + new Date().toISOString() + ' alert ' + (v.context.alert_id || '?'), rule);\nreturn [{ json: { rules, already } }];\n"
+      },
+      "id": "d7881b54-0af6-5575-b0f9-69abbbbea829",
+      "name": "Add rule",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1320,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "936b40f1-c67b-55af-a1fa-e595c6850389",
+              "leftValue": "={{ !$json.skip_reason }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "730e4926-17c8-5cf0-9bb0-375da24b9e07",
+      "name": "Rules ready?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        1540,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $('Validate action').first().json.guard.adguard_url }}/control/filtering/set_rules",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBasicAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ rules: $json.rules }) }}",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "id": "8862ba35-007e-55dd-a308-2087e4f8756b",
+      "name": "AdGuard save",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1760,
+        360
+      ],
+      "onError": "continueRegularOutput",
+      "credentials": {
+        "httpBasicAuth": {
+          "id": "SELECT-ADGUARD",
+          "name": "SOC - AdGuard"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Result of the action, and update of the registry (blocks, quarantines).\n// Output of a node that may not have run on this path.\nfunction out(name) {\n  try { return $(name).isExecuted ? $(name).first().json : null; } catch (e) { return null; }\n}\n\nconst v = $('Validate action').first().json;\nconst sd = $getWorkflowStaticData('global');\nsd.blocks = sd.blocks || {};\nsd.quarantine = sd.quarantine || {};\nconst short = (r) => String((r && r.error && (r.error.message || JSON.stringify(r.error))) || JSON.stringify(r || {})).slice(0, 200);\nconst base = { type: v.action.type, target: v.action.target, context: v.context };\nlet status = 'failed';\nlet detail = '';\n\nif (v.route === 'registry') return [{ json: { ...base, ...v.result } }];\nif (v.route === 'refused') return [{ json: { ...base, status: 'refused', detail: v.reason } }];\n\nif (v.route === 'opnsense') {\n  const r = out('OPNsense alias') || {};\n  if (r.status === 'done') {\n    status = 'ok';\n    const rec = { at: Date.now(), alert_id: v.context.alert_id || null, agent: v.context.agent_name || null };\n    if (v.action.type === 'block_ip') sd.blocks[v.address] = rec;\n    if (v.action.type === 'unblock_ip') delete sd.blocks[v.address];\n    if (v.action.type === 'quarantine_host') sd.quarantine[v.address] = rec;\n    if (v.action.type === 'release_quarantine') delete sd.quarantine[v.address];\n  } else detail = 'OPNsense: ' + short(r);\n} else if (v.route === 'wazuh') {\n  const prep = out('Prepare active response');\n  if (prep && prep.skip_reason) { status = 'refused'; detail = prep.skip_reason; }\n  else {\n    const r = out('Wazuh active response') || {};\n    if (r.error === 0 && r.data && r.data.total_affected_items > 0) { status = 'ok'; detail = prep.body.command + ' sent to the agent (' + prep.platform + ')'; }\n    else detail = 'Wazuh: ' + short(r);\n  }\n} else if (v.route === 'adguard') {\n  const prep = out('Add rule');\n  if (prep && prep.skip_reason) detail = prep.skip_reason;\n  else {\n    const r = out('AdGuard save') || {};\n    if (!r.error) { status = 'ok'; detail = prep.already ? 'rule already present' : 'rule ||' + v.domain + '^ added'; }\n    else detail = 'AdGuard: ' + short(r);\n  }\n}\nreturn [{ json: { ...base, status, detail } }];\n"
+      },
+      "id": "902e126c-bca6-5de3-8a96-addf67ac6230",
+      "name": "Result",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2000,
+        260
+      ]
+    }
+  ],
+  "connections": {
+    "Called by workflow": {
+      "main": [
+        [
+          {
+            "node": "Validate action",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate action": {
+      "main": [
+        [
+          {
+            "node": "Route OPNsense?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route OPNsense?": {
+      "main": [
+        [
+          {
+            "node": "OPNsense alias",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route Wazuh?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OPNsense alias": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Wazuh?": {
+      "main": [
+        [
+          {
+            "node": "Wazuh token",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Route AdGuard?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh token": {
+      "main": [
+        [
+          {
+            "node": "Wazuh agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh agent": {
+      "main": [
+        [
+          {
+            "node": "Prepare active response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare active response": {
+      "main": [
+        [
+          {
+            "node": "Command ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Command ready?": {
+      "main": [
+        [
+          {
+            "node": "Wazuh active response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wazuh active response": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route AdGuard?": {
+      "main": [
+        [
+          {
+            "node": "AdGuard current rules",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AdGuard current rules": {
+      "main": [
+        [
+          {
+            "node": "Add rule",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add rule": {
+      "main": [
+        [
+          {
+            "node": "Rules ready?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Rules ready?": {
+      "main": [
+        [
+          {
+            "node": "AdGuard save",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AdGuard save": {
+      "main": [
+        [
+          {
+            "node": "Result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "callerPolicy": "workflowsFromSameOwner"
+  },
+  "pinData": {},
+  "active": false
+}

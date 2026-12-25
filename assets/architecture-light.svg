@@ -1,0 +1,66 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" font-family="-apple-system,BlinkMacSystemFont,'Segoe UI','Noto Sans',Helvetica,Arial,sans-serif" role="img" aria-label="Alert path: Wazuh, normalization, enrichment, Claude, response policy, guardrails, then OPNsense, Wazuh agents or AdGuard. Reports go out by email and sensitive actions wait for human approval."><defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10z" fill="#8c959f"/></marker></defs><rect x="170" y="20" width="530" height="300" rx="10" fill="#f6f8fa" stroke="#9a3412" stroke-opacity=".45" stroke-dasharray="5 5"/>
+<text x="186" y="45" font-size="12.5" fill="#9a3412" font-weight="600" text-anchor="start">Reads attacker-controlled text, cannot act</text>
+<rect x="730" y="20" width="250" height="300" rx="10" fill="#f6f8fa" stroke="#1a7f37" stroke-opacity=".45" stroke-dasharray="5 5"/>
+<text x="746" y="45" font-size="12.5" fill="#1a7f37" font-weight="600" text-anchor="start">Deterministic code, decides</text>
+<rect x="16" y="175" width="120" height="84" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="76.0" y="204.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Wazuh</text>
+<text x="76.0" y="223.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">alerts,</text>
+<text x="76.0" y="240.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">level 10+</text>
+<rect x="190" y="175" width="140" height="84" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="260.0" y="204.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Normalize</text>
+<text x="260.0" y="223.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">validate IPs,</text>
+<text x="260.0" y="240.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">deduplicate</text>
+<rect x="365" y="175" width="140" height="84" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="435.0" y="204.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Enrich</text>
+<text x="435.0" y="223.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">threat score</text>
+<text x="435.0" y="240.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">0 to 100</text>
+<rect x="540" y="175" width="140" height="84" rx="6" fill="#fff7ed" stroke="#9a3412" stroke-width="1.5"/>
+<text x="610.0" y="204.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Claude</text>
+<text x="610.0" y="223.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">verdict and</text>
+<text x="610.0" y="240.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">proposals, JSON</text>
+<rect x="750" y="62" width="210" height="84" rx="6" fill="#f0fdf4" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="855.0" y="91.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Response policy</text>
+<text x="855.0" y="110.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">targets must exist</text>
+<text x="855.0" y="127.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">in the alert</text>
+<rect x="750" y="205" width="210" height="84" rx="6" fill="#f0fdf4" stroke="#1a7f37" stroke-width="1.5"/>
+<text x="855.0" y="234.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Guardrails</text>
+<text x="855.0" y="253.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">protected hosts, hourly cap,</text>
+<text x="855.0" y="270.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">public IPs only</text>
+<rect x="310" y="70" width="80" height="34" rx="5" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="350" y="91" font-size="11" fill="#59636e" font-weight="400" text-anchor="middle">AbuseIPDB</text>
+<path d="M350 104 L350 138 L435 138 L435 172" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="395" y="70" width="80" height="34" rx="5" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="435" y="91" font-size="11" fill="#59636e" font-weight="400" text-anchor="middle">VirusTotal</text>
+<path d="M435 104 L435 172" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="480" y="70" width="80" height="34" rx="5" fill="#ffffff" stroke="#d1d9e0"/>
+<text x="520" y="91" font-size="11" fill="#59636e" font-weight="400" text-anchor="middle">24 h of history</text>
+<path d="M520 104 L520 138 L435 138 L435 172" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M136 217 L187 217" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M330 217 L362 217" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M505 217 L537 217" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680 217 L709 217 L709 104 L747 104" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M855 146 L855 202" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="864" y="179" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">auto</text>
+<rect x="1030" y="62" width="154" height="62" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="1107.0" y="89.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">OPNsense</text>
+<text x="1107.0" y="108.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">block, quarantine</text>
+<rect x="1030" y="139" width="154" height="62" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="1107.0" y="166.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Wazuh agent</text>
+<text x="1107.0" y="185.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">drop IP, lock account</text>
+<rect x="1030" y="216" width="154" height="62" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="1107.0" y="243.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">AdGuard Home</text>
+<text x="1107.0" y="262.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">block domain</text>
+<path d="M960 247 H1005 M1005 93 V247" fill="none" stroke="#8c959f" stroke-width="1.5"/>
+<path d="M1005 93 L1027 93" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1005 170 L1027 170" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M1005 247 L1027 247" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<rect x="540" y="360" width="140" height="62" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="610.0" y="387.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Email report</text>
+<text x="610.0" y="406.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">every incident</text>
+<rect x="750" y="360" width="210" height="62" rx="6" fill="#ffffff" stroke="#d1d9e0" stroke-width="1.5"/>
+<text x="855.0" y="387.0" font-size="15" fill="#1f2328" font-weight="600" text-anchor="middle">Human approval</text>
+<text x="855.0" y="406.0" font-size="12.5" fill="#59636e" font-weight="400" text-anchor="middle">one-time code and form</text>
+<path d="M770 146 L770 172 L721 172 L721 391 L683 391" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M680 405 L747 405" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<path d="M855 360 L855 292" fill="none" stroke="#8c959f" stroke-width="1.5" marker-end="url(#a)"/>
+<text x="864" y="341" font-size="12" fill="#59636e" font-weight="400" text-anchor="start">approved</text></svg>
