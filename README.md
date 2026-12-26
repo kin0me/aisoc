@@ -104,7 +104,7 @@ python3 scripts/build_workflows.py    # rebuilds the JSON after a change in src/
 
 ## Status
 
-I run this on real hardware in my homelab, with the relay, since December 2026: triage, reports and response actions.
+I run this on real hardware in my homelab, with the relay, since December 2026. Triage and email reports work end to end. Response actions are more recent: the OPNsense rules are in place and tested by hand, and the Wazuh API account is set up, but I have not yet confirmed an action from approval to effect on that hardware.
 
 This repository is a cleaned-up English version of that setup. All addresses, hostnames and domains in it are fictional. I tested this version end to end in n8n 2.50 against simulated services. The request format for the Anthropic API follows the documentation, but I have not used that path in my lab.
 

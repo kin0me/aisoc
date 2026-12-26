@@ -30,6 +30,19 @@ curl -sk -u "$OPN_KEY:$OPN_SECRET" -X POST -H 'Content-Type: application/json' \
 
 n8n does not see manual changes. Until its own record expires, it refuses to block the same IP again. For quarantines the record does not expire, so prefer the form.
 
+## After an OPNsense reboot
+
+Both aliases are empty, while n8n still lists the blocks and quarantines as active and refuses to apply them again. Isolated hosts are back on the network, so start with them.
+
+Check both aliases with the commands above. The reports tell you what was in them. Put back what still matters:
+
+```bash
+curl -sk -u "$OPN_KEY:$OPN_SECRET" -X POST -H 'Content-Type: application/json' \
+  -d '{"address":"IP"}' https://192.168.1.1:8443/api/firewall/alias_util/add/soar_quarantine
+```
+
+For a block, use `soar_blocklist` instead. The records in n8n still apply, so blocks expire on their original date and the release form still works.
+
 ## Troubleshooting
 
 | Symptom | Look at |
@@ -40,4 +53,5 @@ n8n does not see manual changes. Until its own record expires, it refuses to blo
 | "Wazuh indexer" under enrichment errors | Role mapping of `soc_ai` |
 | "VirusTotal" under enrichment errors | The free plan allows 4 requests per minute |
 | Approval link points to `localhost` | `WEBHOOK_URL` in the n8n environment |
+| `Invalid authorization header` on a Wazuh action | Credential of the *Wazuh token* node, see [the two Wazuh accounts](setup/5-wazuh.md#two-accounts-two-user-databases) |
 | "Refused by guardrails" | The reason follows in brackets. Usually it is right |

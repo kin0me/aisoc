@@ -27,7 +27,7 @@ This system reads text written by attackers and can change a firewall. That dese
 - **Established connections survive.** Adding an IP to an alias does not cut existing firewall states. After a quarantine, clear them in **Firewall > Diagnostics > States**.
 - **Quarantine only covers traffic that crosses OPNsense.** Two machines on the same network can still reach each other directly.
 - **Quarantine follows the IP.** A host that changes address escapes it. Use DHCP reservations.
-- **A reboot of OPNsense empties both aliases,** while n8n still believes the blocks are in place.
+- **A reboot of OPNsense empties both aliases.** Quarantined hosts are back on the network, while n8n still believes they are isolated. [What to do](operations.md#after-an-opnsense-reboot).
 - **Active response is fire and forget.** Wazuh confirms that the command was sent, not that it worked.
 - **AdGuard Home needs an administrator account.** It has no narrower role, which makes this the most powerful credential of the set.
 - **TLS certificates are not verified** for OPNsense and Wazuh, because they are usually self-signed. Install your CA in n8n and turn off *Ignore SSL Issues* if you can.

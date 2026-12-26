@@ -14,23 +14,24 @@ In **Firewall > Aliases**, create:
 | `quarantine_allowed_hosts` | Host(s) | Wazuh and Velociraptor: `192.168.1.10`, `192.168.1.11` |
 | `quarantine_allowed_ports` | Port(s) | `1514`, `1515` (Wazuh agent), plus your Velociraptor client port |
 
-An external alias lives in memory only. OPNsense [empties it on reboot](https://docs.opnsense.org/manual/aliases.html), so a reboot lifts every block and every quarantine.
+> [!IMPORTANT]
+> An external alias lives in memory only. It survives a reload of the rules, but OPNsense [empties it on reboot](https://docs.opnsense.org/manual/aliases.html): every block is lifted and a quarantined host is back on the network. See [after a reboot](../operations.md#after-an-opnsense-reboot).
 
 ## Rules
 
-**Block malicious IPs.** In the floating rules, add two rules with *Quick* checked, on WAN and all internal interfaces, direction *in*:
+Create five floating rules, in this order and ahead of every other rule, with *Quick* checked and direction *in*:
 
-1. Block, source `soar_blocklist`
-2. Block, destination `soar_blocklist`
+| | Action | Interfaces | Source | Destination | Log |
+|---|---|---|---|---|---|
+| 1 | Block | WAN and all internal | `soar_blocklist` | any | no |
+| 2 | Block | WAN and all internal | any | `soar_blocklist` | yes |
+| 3 | Pass, TCP | All internal | `soar_quarantine` | `quarantine_allowed_hosts`, ports `quarantine_allowed_ports` | no |
+| 4 | Block | All internal | `soar_quarantine` | any | no |
+| 5 | Block | WAN and all internal | any | `soar_quarantine` | no |
 
-**Isolate a quarantined host.** At the very top of the rules of each internal interface, in this order:
+Rules 1 and 2 block malicious IPs. Rules 3 to 5 isolate a quarantined host, which keeps talking to Wazuh and Velociraptor so that you can still investigate it. As long as the aliases are empty, none of them has any effect.
 
-1. Pass, TCP, source `soar_quarantine`, destination `quarantine_allowed_hosts`, ports `quarantine_allowed_ports`
-2. Block, any protocol, source `soar_quarantine`, destination any
-
-Then one more floating rule, *Quick*, direction *in*, on all interfaces: Block, destination `soar_quarantine`.
-
-The quarantined host keeps talking to Wazuh and Velociraptor, so you can still investigate it.
+Leave logging off on rules 4 and 5. If OPNsense sends its logs to Wazuh, an isolated host that keeps retrying triggers rule 87702 (18 blocks in 45 seconds), and the workflow analyzes a host it has already isolated.
 
 OPNsense only sees the traffic that goes through it. Two machines on the same network can still reach each other directly.
 
@@ -47,5 +48,17 @@ curl -sk -u "$OPN_KEY:$OPN_SECRET" https://192.168.1.1:8443/api/firewall/alias_u
 ```
 
 You should get an empty list. A 403 means the privilege is missing.
+
+Then test the rules with an address reserved for documentation:
+
+```bash
+opn() { curl -sk -u "$OPN_KEY:$OPN_SECRET" -X POST -H 'Content-Type: application/json' \
+  -d '{"address":"198.51.100.7"}' "https://192.168.1.1:8443/api/firewall/alias_util/$1/soar_blocklist"; }
+opn add
+curl -m 5 http://198.51.100.7
+opn delete
+```
+
+The request fails either way, since nothing answers at that address. What matters is the entry for rule 2 in **Firewall > Log Files > Live View**.
 
 Next: [Connect Claude](3-claude.md)
